@@ -14,7 +14,11 @@ public class CorsConfig {
             @Override
             public void addCorsMappings(CorsRegistry registry) {
                 registry.addMapping("/**")
-                    .allowedOrigins("http://localhost:4200")
+                    .allowedOrigins(
+                        "http://localhost:4200",
+                        "http://localhost:8083",
+                        "http://192.0.2.10:8083"
+                    )
                     .allowedMethods("GET", "POST", "DELETE", "OPTIONS")
                     .allowedHeaders("*")
                     .exposedHeaders("Accept-Ranges", "Content-Range", "Content-Length");
