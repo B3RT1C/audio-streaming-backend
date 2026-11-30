@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.5
+
+- `POST /plays` con un `clientEventId` ya guardado y la misma canción: si trae más `listenedSeconds`, amplía la escucha (y recalcula `counted`/`completed`) en vez de ignorarla. El cliente manda un parcial al ocultar la página y el definitivo al acabar; antes se quedaba el parcial y casi ninguna escucha llegaba a contar. Un reenvío más corto o de otra canción no cambia nada.
+
 ## 0.5.4
 
 - Las playlists incluyen `coverAudioId` (la primera canción) en `GET /playlists` y en cada playlist, para que los clientes usen su carátula como portada. No aparece si la playlist está vacía.
