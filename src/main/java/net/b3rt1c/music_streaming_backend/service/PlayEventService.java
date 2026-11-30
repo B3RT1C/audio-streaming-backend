@@ -57,7 +57,7 @@ public class PlayEventService {
         if (clientEventId != null) {
             PlayEventResponse existing = findByClientEventId(clientEventId);
             if (existing != null) {
-                return Recorded.existing(existing);
+                return Recorded.existing(extendIfLonger(clientEventId, request, existing));
             }
         }
         try {
@@ -120,6 +120,36 @@ public class PlayEventService {
         event.setClientEventId(clientEventId);
         playEventRepository.saveAndFlush(event);
         return toResponse(event);
+    }
+
+    /**
+     * A client re-sends the same listen (same clientEventId) when the page is hidden and again when the
+     * listen really ends. Keep the longest report for the same audio so the final one is not lost; a
+     * shorter or different-audio retry leaves the stored event as it was.
+     */
+    private PlayEventResponse extendIfLonger(String clientEventId, PlayEventRequest request, PlayEventResponse existing) {
+        if (request.listenedSeconds() == null || request.audioId() == null
+                || !request.audioId().equals(existing.audioId())
+                || request.listenedSeconds() <= existing.listenedSeconds()) {
+            return existing;
+        }
+        PlayEventResponse updated = transactions.execute(status -> playEventRepository.findByClientEventId(clientEventId)
+            .map(event -> {
+                Integer duration = event.getAudio().getDurationSeconds();
+                int listened = cap(request.listenedSeconds(), duration, statsProperties.getListenedSlackSeconds());
+                if (listened > event.getListenedSeconds()) {
+                    event.setListenedSeconds(listened);
+                    event.setCounted(event.isCounted() || counts(
+                        listened, duration, statsProperties.getMinCountedSeconds(), statsProperties.getCountedDurationRatio()));
+                }
+                if (Boolean.TRUE.equals(request.completed())) {
+                    event.setCompleted(true);
+                }
+                playEventRepository.saveAndFlush(event);
+                return toResponse(event);
+            })
+            .orElse(existing));
+        return updated == null ? existing : updated;
     }
 
     private PlayEventResponse findByClientEventId(String clientEventId) {
