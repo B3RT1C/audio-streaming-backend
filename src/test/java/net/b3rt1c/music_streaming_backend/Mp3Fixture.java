@@ -39,6 +39,38 @@ public final class Mp3Fixture {
         return file.array();
     }
 
+    /** Tagged MP3 with an attached JPEG picture (ID3v2.3 APIC, front cover). */
+    public static byte[] withCover(String title, byte[] jpeg) {
+        byte[] body = concat(frame("TIT2", title), apic(jpeg));
+        ByteBuffer file = ByteBuffer.allocate(10 + body.length + 417 * 2);
+        file.put(new byte[] {'I', 'D', '3', 3, 0, 0});
+        file.put((byte) ((body.length >> 21) & 0x7F));
+        file.put((byte) ((body.length >> 14) & 0x7F));
+        file.put((byte) ((body.length >> 7) & 0x7F));
+        file.put((byte) (body.length & 0x7F));
+        file.put(body);
+        byte[] mpeg = mpegFrame();
+        file.put(mpeg);
+        file.put(mpeg);
+        return file.array();
+    }
+
+    private static byte[] apic(byte[] image) {
+        byte[] mime = "image/jpeg".getBytes(StandardCharsets.US_ASCII);
+        int size = 1 + mime.length + 1 + 1 + 1 + image.length;
+        ByteBuffer buffer = ByteBuffer.allocate(10 + size);
+        buffer.put("APIC".getBytes(StandardCharsets.US_ASCII));
+        buffer.putInt(size);
+        buffer.putShort((short) 0);
+        buffer.put((byte) 0);
+        buffer.put(mime);
+        buffer.put((byte) 0);
+        buffer.put((byte) 3);
+        buffer.put((byte) 0);
+        buffer.put(image);
+        return buffer.array();
+    }
+
     private static byte[] frame(String id, String text) {
         byte[] data = text.getBytes(StandardCharsets.ISO_8859_1);
         ByteBuffer buffer = ByteBuffer.allocate(11 + data.length);
