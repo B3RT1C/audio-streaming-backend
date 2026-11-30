@@ -13,6 +13,10 @@ public interface PlaylistItemRepository extends JpaRepository<PlaylistItem, Inte
     @Query("select i.playlist.id, count(i) from PlaylistItem i group by i.playlist.id")
     List<Object[]> countByPlaylist();
 
+    @Query("select i.playlist.id, i.audio.id from PlaylistItem i where i.position = "
+        + "(select min(j.position) from PlaylistItem j where j.playlist = i.playlist)")
+    List<Object[]> findFirstAudioIds();
+
     @Query("select i.playlist.id, i.audio.id from PlaylistItem i")
     List<Object[]> findPlaylistAndAudioIds();
 }
