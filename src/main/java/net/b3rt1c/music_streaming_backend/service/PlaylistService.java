@@ -46,10 +46,11 @@ public class PlaylistService {
             return List.of();
         }
         Map<Integer, Integer> counts = itemCounts();
+        Map<Integer, Integer> covers = firstAudioIds();
         return playlistRepository.findAll(Sort.by("id")).stream()
             .filter(playlist -> needle.isEmpty() || TextFold.fold(playlist.getName()).contains(needle))
             .filter(playlist -> SearchParams.hasEveryTag(playlist.getTags(), tagKeys))
-            .map(playlist -> summary(playlist, counts.getOrDefault(playlist.getId(), 0)))
+            .map(playlist -> summary(playlist, counts.getOrDefault(playlist.getId(), 0), covers.get(playlist.getId())))
             .toList();
     }
 
@@ -183,7 +184,15 @@ public class PlaylistService {
         return counts;
     }
 
-    private static PlaylistResponse summary(Playlist playlist, int itemCount) {
+    private Map<Integer, Integer> firstAudioIds() {
+        Map<Integer, Integer> covers = new HashMap<>();
+        for (Object[] row : playlistItemRepository.findFirstAudioIds()) {
+            covers.putIfAbsent(((Number) row[0]).intValue(), ((Number) row[1]).intValue());
+        }
+        return covers;
+    }
+
+    private static PlaylistResponse summary(Playlist playlist, int itemCount, Integer coverAudioId) {
         return new PlaylistResponse(
             playlist.getId(),
             playlist.getName(),
@@ -191,7 +200,8 @@ public class PlaylistService {
             playlist.getUpdatedAt(),
             itemCount,
             null,
-            TagNames.sorted(playlist.getTags())
+            TagNames.sorted(playlist.getTags()),
+            coverAudioId
         );
     }
 
@@ -207,7 +217,8 @@ public class PlaylistService {
             playlist.getUpdatedAt(),
             items.size(),
             items,
-            TagNames.sorted(playlist.getTags())
+            TagNames.sorted(playlist.getTags()),
+            items.isEmpty() ? null : items.get(0).audioId()
         );
     }
 

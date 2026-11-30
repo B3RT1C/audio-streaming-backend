@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.4
+
+- Las playlists incluyen `coverAudioId` (la primera canción) en `GET /playlists` y en cada playlist, para que los clientes usen su carátula como portada. No aparece si la playlist está vacía.
+
 ## 0.5.2
 
 - `GET /audios/{id}/cover?size=N` (32–1024) devuelve una miniatura JPEG que cabe en N×N, para las listas. Sin `size`, la imagen original. Si la portada ya es pequeña o no se puede decodificar, se devuelve tal cual.
