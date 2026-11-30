@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.3
+
+- Una ruta que no existe responde 404 `NOT_FOUND` y un método no admitido 405 `METHOD_NOT_ALLOWED` con cabecera `Allow`, en vez de 500 genérico. Un id no numérico (`/audios/abc`) da 400 `INVALID_QUERY` y un Content-Type no admitido 415.
+
 ## 0.5.2
 
 - `GET /audios/{id}/cover?size=N` (32–1024) devuelve una miniatura JPEG que cabe en N×N, para las listas. Sin `size`, la imagen original. Si la portada ya es pequeña o no se puede decodificar, se devuelve tal cual.
