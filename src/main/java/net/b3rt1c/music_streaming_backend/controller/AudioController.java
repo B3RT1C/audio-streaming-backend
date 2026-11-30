@@ -1,11 +1,15 @@
 package net.b3rt1c.music_streaming_backend.controller;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.List;
 
+import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.ResourceRegion;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,6 +35,7 @@ import net.b3rt1c.music_streaming_backend.service.AudioFileService;
 import net.b3rt1c.music_streaming_backend.service.AudioIngestService;
 import net.b3rt1c.music_streaming_backend.service.AudioQuery;
 import net.b3rt1c.music_streaming_backend.service.AudioStreamService;
+import net.b3rt1c.music_streaming_backend.service.CoverArtService;
 import net.b3rt1c.music_streaming_backend.util.SearchParams;
 import tools.jackson.databind.JsonNode;
 
@@ -42,6 +47,7 @@ public class AudioController {
     private final AudioFileService audioFileService;
     private final AudioIngestService audioIngestService;
     private final AudioStreamService audioStreamService;
+    private final CoverArtService coverArtService;
 
     @GetMapping
     public List<AudioResponse> getAllAudiosInfo(
@@ -75,6 +81,26 @@ public class AudioController {
             @PathVariable int id,
             @RequestHeader HttpHeaders headers) throws IOException {
         return audioStreamService.stream(audioDataService.require(id), headers);
+    }
+
+    /** Embedded cover picture of the file, or 404 when it has none. Browsers may cache it. */
+    @GetMapping("/{id}/cover")
+    public ResponseEntity<byte[]> getCover(@PathVariable int id) throws IOException {
+        AudioData audioData = audioDataService.require(id);
+        Resource resource = audioFileService.getAudioFile(
+            audioData.getPath(),
+            audioData.getStorageKey(),
+            audioData.getExtension()
+        );
+        java.nio.file.Path file = resource.exists() && resource.isFile() ? resource.getFile().toPath() : null;
+        return coverArtService.read(file)
+            .map(cover -> ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(cover.mimeType()))
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePrivate())
+                .body(cover.data()))
+            .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .cacheControl(CacheControl.maxAge(Duration.ofHours(12)).cachePrivate())
+                .build());
     }
 
     @PostMapping

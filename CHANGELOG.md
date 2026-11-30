@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+
+- `GET /audios/{id}/cover` devuelve la imagen incrustada en el fichero (ID3 APIC, `covr` de MP4, imagen de FLAC/Vorbis) con `Cache-Control: max-age=604800, private`, o 404 si no tiene. No se guarda ni se modifica nada.
+- Las respuestas JSON se comprimen con gzip (`HTTP_COMPRESSION=false` lo desactiva). El listado completo de la biblioteca pasa de varios MB a una fracción. El audio no se comprime.
+
 ## 0.5.0
 
 - `POST /plays` registra una escucha. `listenedSeconds` se recorta a la duración más un margen si la duración se conoce. Cuenta cuando llega al mínimo configurable o, si la canción es más corta, a la fracción de su duración. Un `clientEventId` repetido devuelve el evento ya guardado.
