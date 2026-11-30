@@ -249,6 +249,24 @@ class PlayStatsApiTest {
     }
 
     @Test
+    void aLongerReportWithTheSameClientEventIdExtendsTheListen() throws Exception {
+        int audioId = saveTrack("Larga", "Ana", 200, null, null, null);
+        play(body(audioId, "2026-03-01T12:00:00Z", 12, false, "library", null, "evt-grow"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.counted").value(false));
+        play(body(audioId, "2026-03-01T12:00:00Z", 150, true, "library", null, "evt-grow"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.listenedSeconds").value(150))
+            .andExpect(jsonPath("$.completed").value(true))
+            .andExpect(jsonPath("$.counted").value(true));
+        play(body(audioId, "2026-03-01T12:00:00Z", 30, false, "library", null, "evt-grow"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.listenedSeconds").value(150));
+        mockMvc.perform(get("/stats/summary"))
+            .andExpect(jsonPath("$.plays").value(1));
+    }
+
+    @Test
     void deleteRemovesOneEvent() throws Exception {
         int audioId = saveTrack("Tema", "Ana", 200, null, null, null);
         String created = play(body(audioId, "2026-03-01T12:00:00Z", 40, null, null, null, "gone"))
