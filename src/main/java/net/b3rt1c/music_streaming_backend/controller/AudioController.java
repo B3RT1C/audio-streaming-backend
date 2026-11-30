@@ -83,9 +83,14 @@ public class AudioController {
         return audioStreamService.stream(audioDataService.require(id), headers);
     }
 
-    /** Embedded cover picture of the file, or 404 when it has none. Browsers may cache it. */
+    /**
+     * Embedded cover picture of the file, or 404 when it has none. Browsers may cache it.
+     * {@code size} (32-1024) returns a smaller JPEG for lists; omit it for the original.
+     */
     @GetMapping("/{id}/cover")
-    public ResponseEntity<byte[]> getCover(@PathVariable int id) throws IOException {
+    public ResponseEntity<byte[]> getCover(
+            @PathVariable int id,
+            @RequestParam(value = "size", required = false) Integer size) throws IOException {
         AudioData audioData = audioDataService.require(id);
         Resource resource = audioFileService.getAudioFile(
             audioData.getPath(),
@@ -94,6 +99,7 @@ public class AudioController {
         );
         java.nio.file.Path file = resource.exists() && resource.isFile() ? resource.getFile().toPath() : null;
         return coverArtService.read(file)
+            .map(cover -> size == null ? cover : coverArtService.thumbnail(cover, size))
             .map(cover -> ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(cover.mimeType()))
                 .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePrivate())
