@@ -15,6 +15,7 @@ public final class ErrorCodes {
     public static final String PATH_NOT_ALLOWED = "PATH_NOT_ALLOWED";
     public static final String RANGE_NOT_SATISFIABLE = "RANGE_NOT_SATISFIABLE";
     public static final String CONFLICT = "CONFLICT";
+    public static final String METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED";
 
     private ErrorCodes() {
     }
