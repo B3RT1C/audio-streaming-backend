@@ -1308,6 +1308,9 @@ components:
           format: date-time
         itemCount:
           type: integer
+        coverAudioId:
+          type: integer
+          description: Id of the first song, to show its cover (GET /audios/{id}/cover) as the playlist art. Omitted when the playlist is empty.
         items:
           type: array
           description: Present on a single playlist and on writes. Omitted from GET /playlists. Each item's audio includes secondaryTitle and tags.

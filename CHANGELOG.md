@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.4
+
+- Las playlists incluyen `coverAudioId` (la primera canción) en `GET /playlists` y en cada playlist, para que los clientes usen su carátula como portada. No aparece si la playlist está vacía.
+
 ## 0.5.3
 
 - Una ruta que no existe responde 404 `NOT_FOUND` y un método no admitido 405 `METHOD_NOT_ALLOWED` con cabecera `Allow`, en vez de 500 genérico. Un id no numérico (`/audios/abc`) da 400 `INVALID_QUERY` y un Content-Type no admitido 415.
