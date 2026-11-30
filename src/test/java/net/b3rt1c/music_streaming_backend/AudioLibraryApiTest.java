@@ -290,7 +290,10 @@ class AudioLibraryApiTest {
                 .content("[" + first + "," + second + "]"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.items[0].audioId").value(first))
-            .andExpect(jsonPath("$.items[1].audioId").value(second));
+            .andExpect(jsonPath("$.items[1].audioId").value(second))
+            .andExpect(jsonPath("$.coverAudioId").value(first));
+        mockMvc.perform(get("/playlists"))
+            .andExpect(jsonPath("$[0].coverAudioId").value(first));
 
         mockMvc.perform(put("/playlists/" + playlistId + "/items")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -334,7 +337,8 @@ class AudioLibraryApiTest {
         mockMvc.perform(get("/playlists/" + playlistId))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.itemCount").value(0))
-            .andExpect(jsonPath("$.items").isEmpty());
+            .andExpect(jsonPath("$.items").isEmpty())
+            .andExpect(jsonPath("$.coverAudioId").doesNotExist());
     }
 
     @Test

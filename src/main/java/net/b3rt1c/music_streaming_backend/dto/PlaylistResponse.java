@@ -13,6 +13,8 @@ public record PlaylistResponse(
     Instant updatedAt,
     int itemCount,
     List<PlaylistItemResponse> items,
-    List<String> tags
+    List<String> tags,
+    /** First song, so clients can show its cover as the playlist art. Absent when empty. */
+    Integer coverAudioId
 ) {
 }
