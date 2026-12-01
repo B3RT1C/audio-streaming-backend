@@ -291,6 +291,31 @@ class PlayStatsApiTest {
     }
 
     @Test
+    void recentListsDistinctCountedTracksNewestFirst() throws Exception {
+        artist("Ana");
+        int uno = saveTrack("Uno", "Ana", 200, null, null, null);
+        int dos = saveTrack("Dos", null, 200, null, null, null);
+        int tres = saveTrack("Tres", "Ana", 200, null, null, null);
+        play(body(uno, "2026-06-01T10:00:00Z", 120, null, null, null, null)).andExpect(status().isCreated());
+        play(body(dos, "2026-06-02T10:00:00Z", 120, null, null, null, null)).andExpect(status().isCreated());
+        play(body(uno, "2026-06-03T10:00:00Z", 120, null, null, null, null)).andExpect(status().isCreated());
+        play(body(tres, "2026-06-04T10:00:00Z", 2, null, null, null, null)).andExpect(status().isCreated());
+
+        mockMvc.perform(get("/stats/recent"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(2)))
+            .andExpect(jsonPath("$[0].id").value(uno))
+            .andExpect(jsonPath("$[0].name").value("Uno"))
+            .andExpect(jsonPath("$[0].secondaryName").value("Ana"))
+            .andExpect(jsonPath("$[0].lastPlayedAt").value("2026-06-03T10:00:00Z"))
+            .andExpect(jsonPath("$[1].id").value(dos));
+        mockMvc.perform(get("/stats/recent").param("limit", "1"))
+            .andExpect(jsonPath("$", hasSize(1)));
+        mockMvc.perform(get("/stats/recent").param("limit", "0"))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void rankingsUseCountedPlaysAndCurrentCatalogNames() throws Exception {
         artist("Ana");
         artist("Bea");
