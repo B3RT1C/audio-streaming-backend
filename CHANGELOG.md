@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.8
+
+- Archivar canciones: migración `V7` añade `audio_data.archived` (boolean, false por defecto; no cambia datos existentes). `PATCH /audios/{id}` acepta `archived` (true/false; otro valor da 400) y las respuestas de canciones lo incluyen. La canción sigue en la biblioteca; la web la deja fuera de las colas.
+
 ## 0.5.7
 
 - `GET /stats/recent?limit=` (20 por defecto, máximo 100): canciones distintas con alguna escucha contada, de la más reciente a la más antigua, con `id`, `name`, `secondaryName` (artista) y `lastPlayedAt`. La web lo usa para «Escuchado hace poco» en todos los dispositivos.
