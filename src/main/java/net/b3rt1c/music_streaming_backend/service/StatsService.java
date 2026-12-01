@@ -18,6 +18,7 @@ import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import net.b3rt1c.music_streaming_backend.config.StatsProperties;
 import net.b3rt1c.music_streaming_backend.dto.StatsRankResponse;
+import net.b3rt1c.music_streaming_backend.dto.StatsRecentResponse;
 import net.b3rt1c.music_streaming_backend.dto.StatsSummaryResponse;
 import net.b3rt1c.music_streaming_backend.dto.StatsTimelinePoint;
 import net.b3rt1c.music_streaming_backend.error.ApiException;
@@ -27,6 +28,7 @@ import net.b3rt1c.music_streaming_backend.error.ErrorCodes;
 @RequiredArgsConstructor
 public class StatsService {
     static final int DEFAULT_LIMIT = 20;
+    static final int RECENT_MAX = 100;
 
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyy-MM");
     private static final String COUNTED_PLAYS = "sum(case when p.counted = true then 1 else 0 end)";
@@ -52,6 +54,24 @@ public class StatsService {
             window
         );
         return new StatsSummaryResponse(plays, listenedSeconds, distinctAudios, distinctArtists, window.from(), window.to());
+    }
+
+    /** Distinct tracks with a counted play, most recently played first. */
+    @Transactional(readOnly = true)
+    public List<StatsRecentResponse> recent(String limitRaw) {
+        int limit = Math.min(limit(limitRaw), RECENT_MAX);
+        List<Object[]> rows = entityManager.createQuery(
+                "select a.id, a.title, a.artist, max(p.startedAt) from PlayEvent p join p.audio a"
+                    + " where p.counted = true group by a.id, a.title, a.artist"
+                    + " order by max(p.startedAt) desc, a.id desc",
+                Object[].class)
+            .setMaxResults(limit)
+            .getResultList();
+        List<StatsRecentResponse> out = new ArrayList<>(rows.size());
+        for (Object[] row : rows) {
+            out.add(new StatsRecentResponse((Integer) row[0], (String) row[1], (String) row[2], (Instant) row[3]));
+        }
+        return out;
     }
 
     @Transactional(readOnly = true)
