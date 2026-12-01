@@ -116,6 +116,11 @@ public class AudioData implements Serializable {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** Kept in the library but out of normal playback while it is under review. */
+    @Setter
+    @Column(nullable = false)
+    private boolean archived = false;
+
     @Setter
     @BatchSize(size = 100)
     @ManyToMany
