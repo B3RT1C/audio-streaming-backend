@@ -23,7 +23,9 @@ public record AudioMetadataPatch(
     boolean trackNumberSet,
     Integer trackNumber,
     boolean durationSecondsSet,
-    Integer durationSeconds
+    Integer durationSeconds,
+    boolean archivedSet,
+    Boolean archived
 ) {
     public static AudioMetadataPatch parse(JsonNode body) {
         if (body == null || body.isNull()) {
@@ -46,7 +48,9 @@ public record AudioMetadataPatch(
             body.has("trackNumber"),
             integer(body, "trackNumber", 1),
             body.has("durationSeconds"),
-            integer(body, "durationSeconds", 0)
+            integer(body, "durationSeconds", 0),
+            body.has("archived"),
+            bool(body, "archived")
         );
     }
 
@@ -86,5 +90,16 @@ public record AudioMetadataPatch(
             );
         }
         return value;
+    }
+
+    private static Boolean bool(JsonNode body, String field) {
+        if (!body.has(field)) {
+            return null;
+        }
+        JsonNode node = body.get(field);
+        if (!node.isBoolean()) {
+            throw ApiException.badRequest(ErrorCodes.INVALID_BODY, field + " must be a boolean");
+        }
+        return node.booleanValue();
     }
 }
