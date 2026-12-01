@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.6
+
+- Volumen igualado: migración `V6` con `loudness_lufs`, `true_peak_db` y `loudness_analyzed_at` en `audio_data`. Un hilo en segundo plano (prioridad baja, una canción cada vez, pausa de 1,5 s) mide el volumen de cada canción con `ffmpeg -af ebur128=peak=true` (EBU R128). Los archivos solo se leen, nunca se modifican. Empieza por las más cortas, así que las sesiones DJ y recopilaciones largas van al final, y si se reinicia sigue donde iba (pendientes = sin `loudness_analyzed_at`). Un fallo se marca para no reintentarlo sin fin.
+- `GET /audios` y las canciones de playlists incluyen `loudnessLufs` y `truePeakDb` (null mientras no se ha medido).
+- `GET /loudness/status` devuelve `analyzed`, `failed` y `pending`.
+- Configuración: `LOUDNESS_ENABLED` (true), `FFMPEG_PATH` (`ffmpeg`), `LOUDNESS_PAUSE_MILLIS` (1500).
+
 ## 0.5.5
 
 - `POST /plays` con un `clientEventId` ya guardado y la misma canción: si trae más `listenedSeconds`, amplía la escucha (y recalcula `counted`/`completed`) en vez de ignorarla. El cliente manda un parcial al ocultar la página y el definitivo al acabar; antes se quedaba el parcial y casi ninguna escucha llegaba a contar. Un reenvío más corto o de otra canción no cambia nada.
