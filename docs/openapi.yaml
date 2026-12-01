@@ -968,6 +968,23 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+  /loudness/status:
+    get:
+      summary: Progress of the background loudness analysis (0.5.6)
+      responses:
+        '200':
+          description: Counts of analysed, failed and pending tracks
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  analyzed:
+                    type: integer
+                  failed:
+                    type: integer
+                  pending:
+                    type: integer
   /stats/summary:
     get:
       summary: Listening totals for a date window
@@ -1251,6 +1268,14 @@ components:
           type: string
           format: date-time
           description: When the track was added to the library
+        loudnessLufs:
+          type: number
+          nullable: true
+          description: Integrated loudness (EBU R128, LUFS); null until analysed or if the analysis failed (0.5.6)
+        truePeakDb:
+          type: number
+          nullable: true
+          description: True peak in dBTP from the same analysis (0.5.6)
         checksum:
           type: string
           description: Reserved for future sync support

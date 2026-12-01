@@ -40,6 +40,20 @@ public class AudioData implements Serializable {
     @Column(nullable = false, length = 500)
     private String title;
 
+    /** Integrated loudness (EBU R128, LUFS). Null until analysed or when the analysis failed. */
+    @Setter
+    @Column(name = "loudness_lufs")
+    private Double loudnessLufs;
+
+    /** True peak in dBTP from the same analysis. */
+    @Setter
+    @Column(name = "true_peak_db")
+    private Double truePeakDb;
+
+    @Setter
+    @Column(name = "loudness_analyzed_at")
+    private Instant loudnessAnalyzedAt;
+
     @Setter
     @Column(name = "secondary_title", length = 500)
     private String secondaryTitle;
