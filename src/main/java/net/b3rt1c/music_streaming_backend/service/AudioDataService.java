@@ -133,6 +133,9 @@ public class AudioDataService {
         if (patch.durationSecondsSet()) {
             audio.setDurationSeconds(patch.durationSeconds());
         }
+        if (patch.archivedSet()) {
+            audio.setArchived(Boolean.TRUE.equals(patch.archived()));
+        }
         audio.getTags().size();
         return audioDataRepository.save(audio);
     }
