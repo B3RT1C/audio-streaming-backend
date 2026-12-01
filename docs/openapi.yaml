@@ -1065,6 +1065,35 @@ paths:
                 code: INVALID_QUERY
         '500':
           $ref: '#/components/responses/InternalError'
+  /stats/recent:
+    get:
+      summary: Distinct tracks with a counted play, most recent first
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Recently played tracks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StatsRecent'
+        '400':
+          description: limit is not a positive integer (INVALID_QUERY)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /stats/timeline:
     get:
       summary: Listening series with empty periods filled
@@ -1614,6 +1643,21 @@ components:
           type: string
           format: date
           nullable: true
+    StatsRecent:
+      type: object
+      required: [id, name, lastPlayedAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+          description: Current track title.
+        secondaryName:
+          type: string
+          description: Track artist.
+        lastPlayedAt:
+          type: string
+          format: date-time
     StatsRank:
       type: object
       required: [id, name, plays, listenedSeconds]
