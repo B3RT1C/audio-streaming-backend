@@ -22,7 +22,9 @@ public record AudioResponse(
     String contentHash,
     String originalFilename,
     Instant createdAt,
-    List<String> tags
+    List<String> tags,
+    Double loudnessLufs,
+    Double truePeakDb
 ) {
     public static AudioResponse from(AudioData audio) {
         return new AudioResponse(
@@ -41,7 +43,9 @@ public record AudioResponse(
             audio.getContentHash(),
             audio.getOriginalFilename(),
             audio.getCreatedAt(),
-            TagNames.sorted(audio.getTags())
+            TagNames.sorted(audio.getTags()),
+            audio.getLoudnessLufs(),
+            audio.getTruePeakDb()
         );
     }
 }
