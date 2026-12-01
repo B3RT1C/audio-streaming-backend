@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import lombok.RequiredArgsConstructor;
 import net.b3rt1c.music_streaming_backend.dto.StatsRankResponse;
+import net.b3rt1c.music_streaming_backend.dto.StatsRecentResponse;
 import net.b3rt1c.music_streaming_backend.dto.StatsSummaryResponse;
 import net.b3rt1c.music_streaming_backend.dto.StatsTimelinePoint;
 import net.b3rt1c.music_streaming_backend.service.StatsService;
@@ -34,6 +35,11 @@ public class StatsController {
             @RequestParam(required = false) String limit,
             @RequestParam(required = false) String tagType) {
         return statsService.top(kind, from, to, limit, tagType);
+    }
+
+    @GetMapping("/recent")
+    public List<StatsRecentResponse> recent(@RequestParam(required = false) String limit) {
+        return statsService.recent(limit);
     }
 
     @GetMapping("/timeline")

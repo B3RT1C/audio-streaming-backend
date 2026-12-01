@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.7
+
+- `GET /stats/recent?limit=` (20 por defecto, máximo 100): canciones distintas con alguna escucha contada, de la más reciente a la más antigua, con `id`, `name`, `secondaryName` (artista) y `lastPlayedAt`. La web lo usa para «Escuchado hace poco» en todos los dispositivos.
+
 ## 0.5.6
 
 - Volumen igualado: migración `V6` con `loudness_lufs`, `true_peak_db` y `loudness_analyzed_at` en `audio_data`. Un hilo en segundo plano (prioridad baja, una canción cada vez, pausa de 1,5 s) mide el volumen de cada canción con `ffmpeg -af ebur128=peak=true` (EBU R128). Los archivos solo se leen, nunca se modifican. Empieza por las más cortas, así que las sesiones DJ y recopilaciones largas van al final, y si se reinicia sigue donde iba (pendientes = sin `loudness_analyzed_at`). Un fallo se marca para no reintentarlo sin fin.
