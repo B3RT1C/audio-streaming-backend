@@ -413,6 +413,37 @@ class AudioLibraryApiTest {
     }
 
     @Test
+    void archivedStaysInTheLibraryAndCanBeRestored() throws Exception {
+        int id = saveTrack("Revisión", "Go Go Go", "Ana", "Disco", "go.mp3");
+
+        mockMvc.perform(get("/audios").param("q", "go.mp3"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].archived").value(false));
+
+        mockMvc.perform(patch("/audios/" + id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"archived\":true}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.archived").value(true))
+            .andExpect(jsonPath("$.title").value("Go Go Go"));
+
+        mockMvc.perform(get("/audios").param("q", "go.mp3"))
+            .andExpect(jsonPath("$[0].id").value(id))
+            .andExpect(jsonPath("$[0].archived").value(true));
+
+        mockMvc.perform(patch("/audios/" + id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"archived\":\"sí\"}"))
+            .andExpect(status().isBadRequest());
+
+        mockMvc.perform(patch("/audios/" + id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"archived\":false}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.archived").value(false));
+    }
+
+    @Test
     void secondaryTitleIsEditableAndSearchable() throws Exception {
         int id = saveTrack("Viejo", "Viejo título", "Ana", "Disco", "viejo.mp3");
         int other = saveTrack("Otro", "Otro", "Luis", "Disco", "otro.mp3");

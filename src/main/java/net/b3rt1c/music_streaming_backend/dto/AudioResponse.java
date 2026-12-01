@@ -24,7 +24,8 @@ public record AudioResponse(
     Instant createdAt,
     List<String> tags,
     Double loudnessLufs,
-    Double truePeakDb
+    Double truePeakDb,
+    boolean archived
 ) {
     public static AudioResponse from(AudioData audio) {
         return new AudioResponse(
@@ -45,7 +46,8 @@ public record AudioResponse(
             audio.getCreatedAt(),
             TagNames.sorted(audio.getTags()),
             audio.getLoudnessLufs(),
-            audio.getTruePeakDb()
+            audio.getTruePeakDb(),
+            audio.isArchived()
         );
     }
 }

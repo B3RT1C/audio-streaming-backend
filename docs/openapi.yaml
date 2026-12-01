@@ -1305,6 +1305,9 @@ components:
           type: number
           nullable: true
           description: True peak in dBTP from the same analysis (0.5.6)
+        archived:
+          type: boolean
+          description: Kept in the library but left out of normal playback while under review (0.5.8)
         checksum:
           type: string
           description: Reserved for future sync support
@@ -1340,6 +1343,9 @@ components:
           type: integer
           nullable: true
           minimum: 0
+        archived:
+          type: boolean
+          description: true archives the track, false restores it. Must be a boolean (400 INVALID_BODY otherwise).
     PlaylistName:
       type: object
       required: [name]
