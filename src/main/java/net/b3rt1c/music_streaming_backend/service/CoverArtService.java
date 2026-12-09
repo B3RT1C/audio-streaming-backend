@@ -5,9 +5,15 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
 
 import org.jaudiotagger.audio.AudioFile;
 import org.jaudiotagger.audio.AudioFileIO;
@@ -23,12 +29,65 @@ import org.springframework.stereotype.Service;
 
 /**
  * Reads the picture embedded in an audio file (ID3 APIC, MP4 covr, FLAC/Vorbis picture).
- * Nothing is cached or written: the file is the only source of truth.
+ * Results stay in memory, keyed by the file's path, size and modification time, so a
+ * replaced file is read again. Nothing is written next to the audio.
  */
 @Service
 public class CoverArtService {
+    private static final int CACHE_LIMIT = 160;
+    /** Cover reads parse the audio file. Keep them few so a stream is not stuck behind a library of thumbs. */
+    private final Semaphore reads = new Semaphore(2);
+    private final ConcurrentHashMap<String, Object> locks = new ConcurrentHashMap<>();
+    private final Map<String, Optional<Cover>> cache = Collections.synchronizedMap(
+        new LinkedHashMap<>(128, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, Optional<Cover>> eldest) {
+                return size() > CACHE_LIMIT;
+            }
+        }
+    );
 
     public record Cover(byte[] data, String mimeType) {
+    }
+
+    /**
+     * Cover for {@code file}, optionally already shrunk. Parallel requests for the same file share one read.
+     */
+    public Optional<Cover> load(Path file, Integer size) {
+        if (file == null || !Files.isRegularFile(file)) {
+            return Optional.empty();
+        }
+        final String fileKey;
+        try {
+            fileKey = file.toAbsolutePath().normalize()
+                + "|" + Files.getLastModifiedTime(file).toMillis()
+                + "|" + Files.size(file);
+        } catch (IOException exception) {
+            return Optional.empty();
+        }
+        String variant = fileKey + "|" + (size == null ? "full" : size);
+        Optional<Cover> hit = cache.get(variant);
+        if (hit != null) {
+            return hit;
+        }
+        synchronized (locks.computeIfAbsent(fileKey, key -> new Object())) {
+            hit = cache.get(variant);
+            if (hit != null) {
+                return hit;
+            }
+            String rawKey = fileKey + "|raw";
+            Optional<Cover> raw = cache.get(rawKey);
+            if (raw == null) {
+                raw = readLimited(file);
+                if (raw == null) {
+                    return Optional.empty();
+                }
+                remember(rawKey, raw);
+            }
+            Optional<Cover> result = raw.map(cover -> size == null ? cover : thumbnail(cover, size));
+            remember(variant, result);
+            return result;
+        }
     }
 
     public Optional<Cover> read(Path file) {
@@ -53,6 +112,25 @@ public class CoverArtService {
         } catch (Exception | LinkageError exception) {
             return Optional.empty();
         }
+    }
+
+    /** {@code null} when the read was interrupted, so a transient failure is not cached as "no cover". */
+    private Optional<Cover> readLimited(Path file) {
+        try {
+            reads.acquire();
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
+        try {
+            return read(file);
+        } finally {
+            reads.release();
+        }
+    }
+
+    private void remember(String key, Optional<Cover> cover) {
+        cache.put(key, cover);
     }
 
     public static final int MIN_SIZE = 32;

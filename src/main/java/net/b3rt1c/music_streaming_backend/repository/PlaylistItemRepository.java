@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import net.b3rt1c.music_streaming_backend.model.PlaylistItem;
 
@@ -19,4 +20,7 @@ public interface PlaylistItemRepository extends JpaRepository<PlaylistItem, Inte
 
     @Query("select i.playlist.id, i.audio.id from PlaylistItem i")
     List<Object[]> findPlaylistAndAudioIds();
+
+    @Query("select i.playlist.id from PlaylistItem i where i.audio.id = :audioId order by i.playlist.id")
+    List<Integer> findPlaylistIdsByAudioId(@Param("audioId") Integer audioId);
 }

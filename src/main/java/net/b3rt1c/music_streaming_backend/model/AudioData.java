@@ -121,6 +121,11 @@ public class AudioData implements Serializable {
     @Column(nullable = false)
     private boolean archived = false;
 
+    /** False when the song is only a note and its file is not on the server yet. */
+    @Setter
+    @Column(nullable = false)
+    private boolean stored = true;
+
     @Setter
     @BatchSize(size = 100)
     @ManyToMany

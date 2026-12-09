@@ -1,6 +1,7 @@
 package net.b3rt1c.music_streaming_backend.service;
 
 import java.util.ArrayList;
+import java.util.UUID;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -98,6 +99,22 @@ public class AudioDataService {
 
     public boolean existsByOriginalPath(String originalPath) {
         return originalPath != null && audioDataRepository.existsByOriginalPath(originalPath);
+    }
+
+    /** A library note with no file on disk. Playback stays unavailable until a file is stored. */
+    @Transactional
+    public AudioData createWithoutFile(String title, String artist, String album) {
+        String cleanTitle = Names.required(title, MAX_TEXT, "A valid title is required");
+        AudioData audio = new AudioData();
+        audio.setName(cleanTitle);
+        audio.setTitle(cleanTitle);
+        audio.setArtist(Names.optional(artist, MAX_TEXT));
+        audio.setAlbum(Names.optional(album, MAX_TEXT));
+        audio.setStorageKey(UUID.randomUUID().toString());
+        audio.setExtension("");
+        audio.setPath("");
+        audio.setStored(false);
+        return save(audio);
     }
 
     @Transactional

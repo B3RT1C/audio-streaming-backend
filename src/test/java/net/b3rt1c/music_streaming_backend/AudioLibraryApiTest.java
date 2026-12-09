@@ -276,6 +276,13 @@ class AudioLibraryApiTest {
                 .content("{\"audioId\":" + second + "}"))
             .andExpect(status().isCreated());
 
+        mockMvc.perform(get("/audios/" + first + "/playlists"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(1)))
+            .andExpect(jsonPath("$[0]").value(playlistId));
+        mockMvc.perform(get("/audios/" + second + "/playlists"))
+            .andExpect(jsonPath("$", hasSize(1)));
+
         mockMvc.perform(put("/playlists/" + playlistId + "/items")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"audioIds\":[" + second + "," + first + "]}"))
@@ -673,6 +680,29 @@ class AudioLibraryApiTest {
             .andExpect(jsonPath("$[0].playlistCount").value(0))
             .andExpect(jsonPath("$[0].audioCount").value(1))
             .andExpect(jsonPath("$[0].artistCount").value(1));
+    }
+
+    @Test
+    void aNotedSongStaysInTheLibraryWithoutAFile() throws Exception {
+        String created = mockMvc.perform(post("/audios")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Pendiente\",\"artist\":\"Alguien\"}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.title").value("Pendiente"))
+            .andExpect(jsonPath("$.artist").value("Alguien"))
+            .andExpect(jsonPath("$.stored").value(false))
+            .andReturn().getResponse().getContentAsString();
+        int id = JsonPath.read(created, "$.id");
+
+        mockMvc.perform(get("/audios"))
+            .andExpect(jsonPath("$[0].id").value(id))
+            .andExpect(jsonPath("$[0].stored").value(false));
+        mockMvc.perform(get("/audios/" + id))
+            .andExpect(status().isNotFound());
+        mockMvc.perform(post("/audios")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"  \"}"))
+            .andExpect(status().isBadRequest());
     }
 
     @Test
