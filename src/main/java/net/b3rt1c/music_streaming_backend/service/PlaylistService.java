@@ -59,6 +59,11 @@ public class PlaylistService {
         return detail(require(id));
     }
 
+    @Transactional(readOnly = true)
+    public List<Integer> idsContaining(int audioId) {
+        return playlistItemRepository.findPlaylistIdsByAudioId(audioId);
+    }
+
     @Transactional
     public PlaylistResponse create(String name) {
         Playlist playlist = new Playlist();

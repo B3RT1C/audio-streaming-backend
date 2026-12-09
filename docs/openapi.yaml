@@ -171,6 +171,18 @@ paths:
       requestBody:
         required: true
         content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title:
+                  type: string
+                artist:
+                  type: string
+                album:
+                  type: string
+              description: Notes a song whose file is not on the server. The created track has stored=false.
           multipart/form-data:
             schema:
               type: object
@@ -289,6 +301,28 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+
+  /audios/{id}/playlists:
+    get:
+      summary: Playlists that contain a song
+      description: Ids only, in ascending order. 404 when the song does not exist.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Playlist ids
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: integer
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /audios/{id}/tags:
     put:
@@ -1308,6 +1342,9 @@ components:
         archived:
           type: boolean
           description: Kept in the library but left out of normal playback while under review (0.5.8)
+        stored:
+          type: boolean
+          description: False when the song is only a note and its file is not on the server
         checksum:
           type: string
           description: Reserved for future sync support

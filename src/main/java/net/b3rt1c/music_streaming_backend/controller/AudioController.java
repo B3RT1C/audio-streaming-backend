@@ -26,6 +26,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import lombok.RequiredArgsConstructor;
 import net.b3rt1c.music_streaming_backend.dto.ApiMessage;
+import net.b3rt1c.music_streaming_backend.error.ApiException;
+import net.b3rt1c.music_streaming_backend.error.ErrorCodes;
 import net.b3rt1c.music_streaming_backend.dto.AudioMetadataPatch;
 import net.b3rt1c.music_streaming_backend.dto.AudioResponse;
 import net.b3rt1c.music_streaming_backend.dto.TagAssignment;
@@ -36,6 +38,7 @@ import net.b3rt1c.music_streaming_backend.service.AudioIngestService;
 import net.b3rt1c.music_streaming_backend.service.AudioQuery;
 import net.b3rt1c.music_streaming_backend.service.AudioStreamService;
 import net.b3rt1c.music_streaming_backend.service.CoverArtService;
+import net.b3rt1c.music_streaming_backend.service.PlaylistService;
 import net.b3rt1c.music_streaming_backend.util.SearchParams;
 import tools.jackson.databind.JsonNode;
 
@@ -48,6 +51,7 @@ public class AudioController {
     private final AudioIngestService audioIngestService;
     private final AudioStreamService audioStreamService;
     private final CoverArtService coverArtService;
+    private final PlaylistService playlistService;
 
     @GetMapping
     public List<AudioResponse> getAllAudiosInfo(
@@ -80,7 +84,14 @@ public class AudioController {
     public ResponseEntity<ResourceRegion> getAudioFile(
             @PathVariable int id,
             @RequestHeader HttpHeaders headers) throws IOException {
-        return audioStreamService.stream(audioDataService.require(id), headers);
+        return audioStreamService.stream(requireStored(id), headers);
+    }
+
+    /** Playlist ids that contain this song, so a client can edit membership without loading every list. */
+    @GetMapping("/{id}/playlists")
+    public List<Integer> playlistIds(@PathVariable int id) {
+        audioDataService.require(id);
+        return playlistService.idsContaining(id);
     }
 
     /**
@@ -91,15 +102,14 @@ public class AudioController {
     public ResponseEntity<byte[]> getCover(
             @PathVariable int id,
             @RequestParam(value = "size", required = false) Integer size) throws IOException {
-        AudioData audioData = audioDataService.require(id);
+        AudioData audioData = requireStored(id);
         Resource resource = audioFileService.getAudioFile(
             audioData.getPath(),
             audioData.getStorageKey(),
             audioData.getExtension()
         );
         java.nio.file.Path file = resource.exists() && resource.isFile() ? resource.getFile().toPath() : null;
-        return coverArtService.read(file)
-            .map(cover -> size == null ? cover : coverArtService.thumbnail(cover, size))
+        return coverArtService.load(file, size)
             .map(cover -> ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(cover.mimeType()))
                 .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePrivate())
@@ -109,7 +119,20 @@ public class AudioController {
                 .build());
     }
 
-    @PostMapping
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<AudioResponse> createWithoutFile(@RequestBody JsonNode body) {
+        if (body == null || !body.isObject()) {
+            throw ApiException.badRequest(ErrorCodes.INVALID_BODY, "Metadata body must be a JSON object");
+        }
+        AudioData created = audioDataService.createWithoutFile(
+            text(body, "title"),
+            text(body, "artist"),
+            text(body, "album")
+        );
+        return ResponseEntity.status(HttpStatus.CREATED).body(AudioResponse.from(created));
+    }
+
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiMessage> uploadAudio(
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "name", required = false) String name) {
@@ -131,7 +154,28 @@ public class AudioController {
     public ResponseEntity<Void> deleteAudio(@PathVariable int id) {
         AudioData audio = audioDataService.require(id);
         audioDataService.deleteWithPlaylistItems(id);
-        audioFileService.deleteAudioFile(audio.getPath(), audio.getStorageKey(), audio.getExtension());
+        if (audio.isStored()) {
+            audioFileService.deleteAudioFile(audio.getPath(), audio.getStorageKey(), audio.getExtension());
+        }
         return ResponseEntity.noContent().build();
+    }
+
+    private AudioData requireStored(int id) {
+        AudioData audio = audioDataService.require(id);
+        if (!audio.isStored()) {
+            throw ApiException.notFound("Audio file is not on the server");
+        }
+        return audio;
+    }
+
+    private static String text(JsonNode body, String field) {
+        JsonNode node = body.get(field);
+        if (node == null || node.isNull()) {
+            return null;
+        }
+        if (!node.isString()) {
+            throw ApiException.badRequest(ErrorCodes.INVALID_BODY, field + " must be a string");
+        }
+        return node.asString();
     }
 }
