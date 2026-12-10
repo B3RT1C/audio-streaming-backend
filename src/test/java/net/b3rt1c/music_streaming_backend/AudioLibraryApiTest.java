@@ -263,7 +263,8 @@ class AudioLibraryApiTest {
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.position").value(1))
             .andExpect(jsonPath("$.audioId").value(first))
-            .andExpect(jsonPath("$.audio.title").value("Uno"));
+            .andExpect(jsonPath("$.audio.title").value("Uno"))
+            .andExpect(jsonPath("$.addedAt").exists());
 
         mockMvc.perform(post("/playlists/" + playlistId + "/items")
                 .contentType(MediaType.APPLICATION_JSON)
