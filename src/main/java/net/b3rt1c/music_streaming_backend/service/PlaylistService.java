@@ -110,6 +110,7 @@ public class PlaylistService {
         item.setPlaylist(playlist);
         item.setAudio(audio);
         item.setPosition(next);
+        item.setAddedAt(Instant.now());
         playlist.getItems().add(item);
         playlist.setUpdatedAt(Instant.now());
         playlistRepository.saveAndFlush(playlist);
@@ -231,7 +232,8 @@ public class PlaylistService {
         return new PlaylistItemResponse(
             item.getPosition(),
             item.getAudio().getId(),
-            AudioResponse.from(item.getAudio())
+            AudioResponse.from(item.getAudio()),
+            item.getAddedAt()
         );
     }
 
