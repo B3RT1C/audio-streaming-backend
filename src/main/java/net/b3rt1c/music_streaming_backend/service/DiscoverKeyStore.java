@@ -57,9 +57,15 @@ public class DiscoverKeyStore {
                 keep(patch.soundcloudClientId(), current.soundcloudClientId()),
                 keep(patch.soundcloudClientSecret(), current.soundcloudClientSecret()),
                 keep(patch.youtubeClientId(), current.youtubeClientId()),
-                keep(patch.youtubeClientSecret(), current.youtubeClientSecret())
+                keep(patch.youtubeClientSecret(), current.youtubeClientSecret()),
+                null,
+                null,
+                null
         );
         discover.apply(next);
+        rememberToken(patch.spotifyRefreshToken(), "spotify");
+        rememberToken(patch.youtubeRefreshToken(), "youtube");
+        rememberToken(patch.soundcloudRefreshToken(), "soundcloud");
         writeCurrent();
         return discover.setup();
     }
@@ -106,7 +112,10 @@ public class DiscoverKeyStore {
                     text(node, "soundcloudClientId"),
                     text(node, "soundcloudClientSecret"),
                     text(node, "youtubeClientId"),
-                    text(node, "youtubeClientSecret")
+                    text(node, "youtubeClientSecret"),
+                    null,
+                    null,
+                    null
             );
             return new Saved(keys, text(node, "spotifyRefreshToken"), text(node, "youtubeRefreshToken"), text(node, "soundcloudRefreshToken"));
         } catch (Exception ex) {
@@ -142,6 +151,13 @@ public class DiscoverKeyStore {
     }
 
     record Saved(DiscoverKeyPatch keys, String spotifyRefresh, String youtubeRefresh, String soundcloudRefresh) {
+    }
+
+    /** A pasted token replaces the saved login. Null leaves the current one. */
+    private void rememberToken(String incoming, String source) {
+        if (incoming != null) {
+            discover.rememberRefresh(source, incoming);
+        }
     }
 
     private static String keep(String incoming, String current) {

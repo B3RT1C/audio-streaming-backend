@@ -11,6 +11,9 @@ public record DiscoverKeyPatch(
     String soundcloudClientId,
     String soundcloudClientSecret,
     String youtubeClientId,
-    String youtubeClientSecret
+    String youtubeClientSecret,
+    String spotifyRefreshToken,
+    String youtubeRefreshToken,
+    String soundcloudRefreshToken
 ) {
 }

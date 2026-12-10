@@ -407,7 +407,10 @@ public class DiscoverService {
                 soundcloudId,
                 soundcloudSecret,
                 youtubeClientId,
-                youtubeClientSecret
+                youtubeClientSecret,
+                null,
+                null,
+                null
         );
     }
 
