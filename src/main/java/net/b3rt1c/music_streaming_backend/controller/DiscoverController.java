@@ -48,7 +48,7 @@ public class DiscoverController {
 
     @PutMapping("/setup")
     public DiscoverSetup update(@RequestBody DiscoverKeyPatch patch) throws java.io.IOException {
-        return keys.update(patch == null ? new DiscoverKeyPatch(null, null, null, null, null, null, null) : patch);
+        return keys.update(patch == null ? new DiscoverKeyPatch(null, null, null, null, null, null, null, null, null, null) : patch);
     }
 
     @GetMapping("/connect/{source}")
