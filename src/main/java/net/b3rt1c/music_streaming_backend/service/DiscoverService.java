@@ -19,7 +19,9 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import net.b3rt1c.music_streaming_backend.dto.DiscoverItem;
+import net.b3rt1c.music_streaming_backend.dto.DiscoverKeyPatch;
 import net.b3rt1c.music_streaming_backend.dto.DiscoverResponse;
+import net.b3rt1c.music_streaming_backend.dto.DiscoverSetup;
 import net.b3rt1c.music_streaming_backend.dto.DiscoverSource;
 import net.b3rt1c.music_streaming_backend.error.ApiException;
 import net.b3rt1c.music_streaming_backend.error.ErrorCodes;
@@ -35,13 +37,20 @@ public class DiscoverService {
     private static final Duration TIMEOUT = Duration.ofSeconds(8);
 
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(TIMEOUT).build();
-    private final String spotifyId;
-    private final String spotifySecret;
-    private final String youtubeKey;
-    private final String soundcloudId;
-    private final String soundcloudSecret;
+    private String spotifyId;
+    private String spotifySecret;
+    private String youtubeKey;
+    private String youtubeClientId = "";
+    private String youtubeClientSecret = "";
+    private String soundcloudId;
+    private String soundcloudSecret;
+    private String spotifyRefresh = "";
+    private String youtubeRefresh = "";
+    private String soundcloudRefresh = "";
     private String spotifyToken = "";
     private Instant spotifyTokenUntil = Instant.EPOCH;
+    private String youtubeToken = "";
+    private Instant youtubeTokenUntil = Instant.EPOCH;
     private String soundcloudToken = "";
     private Instant soundcloudTokenUntil = Instant.EPOCH;
 
@@ -59,7 +68,7 @@ public class DiscoverService {
         this.soundcloudSecret = soundcloudSecret == null ? "" : soundcloudSecret.trim();
     }
 
-    public DiscoverResponse search(String query) {
+    public synchronized DiscoverResponse search(String query) {
         String q = clean(query, "Escribe qué canción buscar.");
         List<DiscoverSource> sources = new ArrayList<>();
         List<DiscoverItem> items = new ArrayList<>();
@@ -69,7 +78,7 @@ public class DiscoverService {
         return new DiscoverResponse(sources, items);
     }
 
-    public DiscoverResponse releases(String artist) {
+    public synchronized DiscoverResponse releases(String artist) {
         String name = clean(artist, "Falta el nombre del artista.");
         List<DiscoverSource> sources = new ArrayList<>();
         List<DiscoverItem> items = new ArrayList<>();
@@ -172,12 +181,18 @@ public class DiscoverService {
 
     private List<DiscoverItem> youtube(String q, boolean recent) throws Exception {
         StringBuilder url = new StringBuilder("https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&maxResults=");
-        url.append(LIMIT).append("&q=").append(enc(q)).append("&key=").append(enc(youtubeKey));
+        url.append(LIMIT).append("&q=").append(enc(q));
+        String authorization = "";
+        if (!youtubeRefresh.isBlank()) {
+            authorization = "Bearer " + youtubeAccessToken();
+        } else {
+            url.append("&key=").append(enc(youtubeKey));
+        }
         if (recent) {
             url.append("&order=date&publishedAfter=")
                     .append(enc(Instant.now().minus(120, ChronoUnit.DAYS).toString()));
         }
-        JsonNode root = getJson(url.toString(), "");
+        JsonNode root = getJson(url.toString(), authorization);
         List<DiscoverItem> items = new ArrayList<>();
         for (JsonNode item : array(root.path("items"))) {
             String videoId = item.path("id").path("videoId").asString("");
@@ -257,30 +272,53 @@ public class DiscoverService {
         if (!spotifyToken.isBlank() && Instant.now().isBefore(spotifyTokenUntil)) {
             return spotifyToken;
         }
-        String basic = Base64.getEncoder().encodeToString((spotifyId + ":" + spotifySecret).getBytes(StandardCharsets.UTF_8));
-        JsonNode body = postForm("https://accounts.spotify.com/api/token", "Basic " + basic, "grant_type=client_credentials");
-        spotifyToken = body.path("access_token").asString("");
-        int seconds = body.path("expires_in").asInt(3600);
-        spotifyTokenUntil = Instant.now().plusSeconds(Math.max(60, seconds - 60L));
-        if (spotifyToken.isBlank()) {
-            throw new IllegalStateException("spotify");
+        if (!spotifyRefresh.isBlank()) {
+            return refreshAccess(
+                    "spotify",
+                    "https://accounts.spotify.com/api/token",
+                    "grant_type=refresh_token&refresh_token=" + enc(spotifyRefresh) + "&client_id=" + enc(spotifyId),
+                    basic(spotifyId, spotifySecret)
+            );
         }
-        return spotifyToken;
+        String basic = basic(spotifyId, spotifySecret);
+        JsonNode body = postForm("https://accounts.spotify.com/api/token", basic, "grant_type=client_credentials");
+        return cacheAccess("spotify", body);
+    }
+
+    private String youtubeAccessToken() throws Exception {
+        if (!youtubeToken.isBlank() && Instant.now().isBefore(youtubeTokenUntil)) {
+            return youtubeToken;
+        }
+        String form = "grant_type=refresh_token&refresh_token=" + enc(youtubeRefresh) + "&client_id=" + enc(youtubeClientId);
+        if (!youtubeClientSecret.isBlank()) {
+            form += "&client_secret=" + enc(youtubeClientSecret);
+        }
+        return refreshAccess("youtube", "https://oauth2.googleapis.com/token", form, "");
     }
 
     private String soundcloudToken() throws Exception {
         if (!soundcloudToken.isBlank() && Instant.now().isBefore(soundcloudTokenUntil)) {
             return soundcloudToken;
         }
-        String basic = Base64.getEncoder().encodeToString((soundcloudId + ":" + soundcloudSecret).getBytes(StandardCharsets.UTF_8));
-        JsonNode body = postForm("https://secure.soundcloud.com/oauth/token", "Basic " + basic, "grant_type=client_credentials");
-        soundcloudToken = body.path("access_token").asString("");
-        int seconds = body.path("expires_in").asInt(3600);
-        soundcloudTokenUntil = Instant.now().plusSeconds(Math.max(60, seconds - 60L));
-        if (soundcloudToken.isBlank()) {
-            throw new IllegalStateException("soundcloud");
+        if (!soundcloudRefresh.isBlank()) {
+            String form = "grant_type=refresh_token&refresh_token=" + enc(soundcloudRefresh) + "&client_id=" + enc(soundcloudId);
+            if (!soundcloudSecret.isBlank()) {
+                form += "&client_secret=" + enc(soundcloudSecret);
+            }
+            return refreshAccess("soundcloud", "https://secure.soundcloud.com/oauth/token", form, "");
         }
-        return soundcloudToken;
+        String basic = basic(soundcloudId, soundcloudSecret);
+        JsonNode body = postForm("https://secure.soundcloud.com/oauth/token", basic, "grant_type=client_credentials");
+        return cacheAccess("soundcloud", body);
+    }
+
+    private String refreshAccess(String source, String url, String form, String authorization) throws Exception {
+        JsonNode body = postForm(url, authorization, form);
+        String rotated = body.path("refresh_token").asString("");
+        if (!rotated.isBlank()) {
+            rememberRefresh(source, rotated);
+        }
+        return cacheAccess(source, body);
     }
 
     private JsonNode getJson(String url, String authorization) throws Exception {
@@ -296,12 +334,13 @@ public class DiscoverService {
     }
 
     private JsonNode postForm(String url, String authorization, String form) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
                 .timeout(TIMEOUT)
-                .header("Authorization", authorization)
-                .header("Content-Type", "application/x-www-form-urlencoded")
-                .POST(HttpRequest.BodyPublishers.ofString(form))
-                .build();
+                .header("Content-Type", "application/x-www-form-urlencoded");
+        if (!authorization.isBlank()) {
+            builder.header("Authorization", authorization);
+        }
+        HttpRequest request = builder.POST(HttpRequest.BodyPublishers.ofString(form)).build();
         HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
             throw new IllegalStateException("http " + response.statusCode());
@@ -348,16 +387,191 @@ public class DiscoverService {
         return text.length() > 120 ? text.substring(0, 120) : text;
     }
 
+    public synchronized DiscoverSetup setup() {
+        return new DiscoverSetup(
+                spotifyConfigured(),
+                youtubeConfigured(),
+                soundcloudConfigured(),
+                !spotifyRefresh.isBlank(),
+                !youtubeRefresh.isBlank(),
+                !soundcloudRefresh.isBlank()
+        );
+    }
+
+    /** Current keys, for writing them to disk. Never send this to the browser. */
+    public synchronized DiscoverKeyPatch snapshot() {
+        return new DiscoverKeyPatch(
+                spotifyId,
+                spotifySecret,
+                youtubeKey,
+                soundcloudId,
+                soundcloudSecret,
+                youtubeClientId,
+                youtubeClientSecret
+        );
+    }
+
+    public synchronized String clientId(String source) {
+        return switch (source) {
+            case "spotify" -> spotifyId;
+            case "youtube" -> youtubeClientId;
+            case "soundcloud" -> soundcloudId;
+            default -> "";
+        };
+    }
+
+    public synchronized String loginRefresh(String source) {
+        return switch (source) {
+            case "spotify" -> spotifyRefresh;
+            case "youtube" -> youtubeRefresh;
+            case "soundcloud" -> soundcloudRefresh;
+            default -> "";
+        };
+    }
+
+    /** Replaces every key. Empty strings turn that value off. A changed app id also drops that login. */
+    public synchronized void apply(DiscoverKeyPatch keys) {
+        String nextSpotify = blank(keys.spotifyClientId());
+        String nextYoutubeClient = blank(keys.youtubeClientId());
+        String nextSoundcloud = blank(keys.soundcloudClientId());
+        if (!nextSpotify.equals(spotifyId)) {
+            spotifyRefresh = "";
+        }
+        if (!nextYoutubeClient.equals(youtubeClientId)) {
+            youtubeRefresh = "";
+        }
+        if (!nextSoundcloud.equals(soundcloudId)) {
+            soundcloudRefresh = "";
+        }
+        spotifyId = nextSpotify;
+        spotifySecret = blank(keys.spotifyClientSecret());
+        youtubeKey = blank(keys.youtubeApiKey());
+        youtubeClientId = nextYoutubeClient;
+        youtubeClientSecret = blank(keys.youtubeClientSecret());
+        soundcloudId = nextSoundcloud;
+        soundcloudSecret = blank(keys.soundcloudClientSecret());
+        clearAccessTokens();
+    }
+
+    public synchronized void restoreLogin(String spotify, String youtube, String soundcloud) {
+        spotifyRefresh = blank(spotify);
+        youtubeRefresh = blank(youtube);
+        soundcloudRefresh = blank(soundcloud);
+        clearAccessTokens();
+    }
+
+    public synchronized void rememberRefresh(String source, String refresh) {
+        switch (source) {
+            case "spotify" -> spotifyRefresh = blank(refresh);
+            case "youtube" -> youtubeRefresh = blank(refresh);
+            case "soundcloud" -> soundcloudRefresh = blank(refresh);
+            default -> throw ApiException.badRequest(ErrorCodes.INVALID_QUERY, "unknown source");
+        }
+    }
+
+    /**
+     * Trades the official login code for a refresh token and keeps the access token for this process.
+     * The caller stores the refresh token on disk.
+     */
+    public synchronized String completeAuthorization(String source, String code, String redirectUri, String verifier) throws Exception {
+        String id = clientId(source);
+        String secret = secretOf(source);
+        String form = "grant_type=authorization_code&code=" + enc(code)
+                + "&redirect_uri=" + enc(redirectUri)
+                + "&client_id=" + enc(id)
+                + "&code_verifier=" + enc(verifier);
+        String url;
+        String authorization = "";
+        if ("spotify".equals(source)) {
+            url = "https://accounts.spotify.com/api/token";
+            authorization = basic(id, secret);
+        } else if ("youtube".equals(source)) {
+            url = "https://oauth2.googleapis.com/token";
+            if (!secret.isBlank()) {
+                form += "&client_secret=" + enc(secret);
+            }
+        } else if ("soundcloud".equals(source)) {
+            url = "https://secure.soundcloud.com/oauth/token";
+            if (!secret.isBlank()) {
+                form += "&client_secret=" + enc(secret);
+            }
+        } else {
+            throw ApiException.badRequest(ErrorCodes.INVALID_QUERY, "unknown source");
+        }
+        JsonNode body = postForm(url, authorization, form);
+        String refresh = body.path("refresh_token").asString("");
+        if (refresh.isBlank() || body.path("access_token").asString("").isBlank()) {
+            throw new IllegalStateException(source);
+        }
+        rememberRefresh(source, refresh);
+        cacheAccess(source, body);
+        return refresh;
+    }
+
+    private String secretOf(String source) {
+        return switch (source) {
+            case "spotify" -> spotifySecret;
+            case "youtube" -> youtubeClientSecret;
+            case "soundcloud" -> soundcloudSecret;
+            default -> "";
+        };
+    }
+
+    private String cacheAccess(String source, JsonNode body) {
+        String access = body.path("access_token").asString("");
+        int seconds = body.path("expires_in").asInt(3600);
+        Instant until = Instant.now().plusSeconds(Math.max(60, seconds - 60L));
+        if (access.isBlank()) {
+            throw new IllegalStateException(source);
+        }
+        switch (source) {
+            case "spotify" -> {
+                spotifyToken = access;
+                spotifyTokenUntil = until;
+            }
+            case "youtube" -> {
+                youtubeToken = access;
+                youtubeTokenUntil = until;
+            }
+            case "soundcloud" -> {
+                soundcloudToken = access;
+                soundcloudTokenUntil = until;
+            }
+            default -> throw new IllegalStateException(source);
+        }
+        return access;
+    }
+
+    private void clearAccessTokens() {
+        spotifyToken = "";
+        spotifyTokenUntil = Instant.EPOCH;
+        youtubeToken = "";
+        youtubeTokenUntil = Instant.EPOCH;
+        soundcloudToken = "";
+        soundcloudTokenUntil = Instant.EPOCH;
+    }
+
+    private static String basic(String id, String secret) {
+        if (secret == null || secret.isBlank()) {
+            return "";
+        }
+        return "Basic " + Base64.getEncoder().encodeToString((id + ":" + secret).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String blank(String value) {
+        return value == null ? "" : value.trim();
+    }
+
     private boolean spotifyConfigured() {
-        return !spotifyId.isBlank() && !spotifySecret.isBlank();
+        return (!spotifyId.isBlank() && !spotifySecret.isBlank()) || !spotifyRefresh.isBlank();
     }
 
     private boolean youtubeConfigured() {
-        return !youtubeKey.isBlank();
+        return !youtubeKey.isBlank() || !youtubeRefresh.isBlank();
     }
 
     private boolean soundcloudConfigured() {
-        return !soundcloudId.isBlank() && !soundcloudSecret.isBlank();
+        return (!soundcloudId.isBlank() && !soundcloudSecret.isBlank()) || !soundcloudRefresh.isBlank();
     }
 
     @FunctionalInterface
